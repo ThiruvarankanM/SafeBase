@@ -2,7 +2,12 @@ proxy:
   host: "0.0.0.0"
   postgres_port: 5433
   mysql_port: 3307
+  metrics_port: 9090   # GET /metrics (Prometheus-compatible), GET /health
+
+  # TLS (optional — recommended for production)
   tls: false
+  # tls_cert: "/etc/safebase/tls.crt"
+  # tls_key:  "/etc/safebase/tls.key"
 
 database:
   host: "localhost"
@@ -10,17 +15,17 @@ database:
   mysql_port: 3306
   name: ""
   user: ""
-  password: ""
+  password: ""   # supports $ENV_VAR expansion
 
 risk:
-  low: allow
-  medium: notify
-  critical: block
+  low: allow          # pass through instantly
+  medium: notify      # Slack alert, approval window
+  critical: block     # blocked until manually approved
 
 approval:
   timeout_seconds: 60
 
-environment: development
+environment: development   # change to "production" for stricter behavior
 
 environments:
   production:
@@ -30,14 +35,14 @@ environments:
     extra_confirmation: false
 
 ai_agents:
-  default_role: ai_agent
+  default_role: ai_agent   # all AI tool connections use this role
   allow_reads: true
-  block_destructive: true
+  block_destructive: true  # DROP/TRUNCATE/DELETE always blocked for AI agents
 
 notifications:
   slack:
     enabled: false
-    webhook_url: ""
+    webhook_url: ""          # e.g. https://hooks.slack.com/services/...
     channel: "#database-alerts"
   email:
     enabled: false
@@ -50,14 +55,17 @@ audit:
   max_size_mb: 100
   max_backups: 10
 
+# Shadow execution: run destructive queries on a copy first, show row impact
+# before asking for approval. Set enabled: true and point to a shadow DB.
 shadow:
   enabled: false
-  postgres_url: ""
+  postgres_url: ""   # e.g. "host=shadow-db port=5432 user=admin password=secret dbname=shadow"
 
-recovery:
-  enabled: false
-  storage_path: "./wal-archive"
+# Time-travel recovery via WAL/binlog streaming — coming in v2
+# recovery:
+#   enabled: false
+#   storage_path: "./wal-archive"
 
 auth:
-  jwt_secret: "change-this-in-production"
+  jwt_secret: "change-this-in-production"   # use $JWT_SECRET in prod
   token_expiry_hours: 24

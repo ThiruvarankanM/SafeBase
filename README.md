@@ -63,8 +63,11 @@ That's it. Your app works exactly the same. SafeBase handles everything in the b
 - **Approval dashboard** — open `http://localhost:3000` to approve or cancel pending queries
 - **Slack alerts** — get notified before anything dangerous runs
 - **Audit log** — every write operation is logged forever, tamper-proof
+- **Shadow execution** — run the query on a copy first, see exactly how many rows it will affect
 - **AI agent protection** — Claude, Cursor, Copilot get read-only access by default
 - **MCP server** — plug SafeBase directly into Claude Desktop or Cursor as an MCP server
+- **Metrics** — Prometheus-compatible endpoint at `http://localhost:9090/metrics`
+- **TLS** — encrypted connections supported (configure cert/key in `safebase.yml`)
 
 ---
 

@@ -1,0 +1,58 @@
+version: "3.9"
+
+services:
+  # ── SafeBase Proxy ─────────────────────────────────────────────
+  safebase-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5433:5433"   # PostgreSQL proxy
+      - "3307:3307"   # MySQL proxy
+    volumes:
+      - ./safebase.yml:/etc/safebase/safebase.yml:ro
+      - audit-data:/var/safebase/audit
+    environment:
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "5433"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ── Approval Dashboard ─────────────────────────────────────────
+  safebase-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    ports:
+      - "3000:3000"
+    environment:
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Redis (approval queue) ─────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:
+  audit-data:

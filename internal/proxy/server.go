@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net"
 	"sync"
@@ -37,8 +38,25 @@ func (s *Server) Start(ctx context.Context) error {
 	pgAddr := fmt.Sprintf("%s:%d", s.cfg.Proxy.Host, s.cfg.Proxy.PostgresPort)
 	mysqlAddr := fmt.Sprintf("%s:%d", s.cfg.Proxy.Host, s.cfg.Proxy.MySQLPort)
 
+	var tlsCfg *tls.Config
+	if s.cfg.Proxy.TLS && s.cfg.Proxy.TLSCert != "" && s.cfg.Proxy.TLSKey != "" {
+		cert, err := tls.LoadX509KeyPair(s.cfg.Proxy.TLSCert, s.cfg.Proxy.TLSKey)
+		if err != nil {
+			return fmt.Errorf("load TLS cert/key: %w", err)
+		}
+		tlsCfg = &tls.Config{
+			Certificates: []tls.Certificate{cert},
+			MinVersion:   tls.VersionTLS12,
+		}
+		s.log.Info("TLS enabled", zap.String("cert", s.cfg.Proxy.TLSCert))
+	}
+
 	var err error
-	s.pgListener, err = net.Listen("tcp", pgAddr)
+	if tlsCfg != nil {
+		s.pgListener, err = tls.Listen("tcp", pgAddr, tlsCfg)
+	} else {
+		s.pgListener, err = net.Listen("tcp", pgAddr)
+	}
 	if err != nil {
 		return fmt.Errorf("listen postgres %s: %w", pgAddr, err)
 	}
@@ -53,6 +71,7 @@ func (s *Server) Start(ctx context.Context) error {
 		zap.String("postgres", pgAddr),
 		zap.String("mysql", mysqlAddr),
 		zap.String("environment", s.cfg.Environment),
+		zap.Bool("tls", tlsCfg != nil),
 	)
 
 	s.wg.Add(2)

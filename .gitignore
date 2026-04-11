@@ -1,0 +1,44 @@
+# Binaries
+bin/
+*.exe
+*.out
+
+# Go
+vendor/
+go.sum
+
+# Audit logs (runtime data, not source)
+*.log
+audit.log
+wal-archive/
+
+# Environment / secrets
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# Dashboard build artifacts
+dashboard/.next/
+dashboard/node_modules/
+dashboard/out/
+dashboard/.env
+dashboard/.env.*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+.dockerignore
+
+# Test / coverage
+coverage/
+*.test

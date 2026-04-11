@@ -14,6 +14,7 @@ import (
 	"github.com/safebase/safebase/internal/approval"
 	"github.com/safebase/safebase/internal/audit"
 	"github.com/safebase/safebase/internal/config"
+	"github.com/safebase/safebase/internal/metrics"
 	"github.com/safebase/safebase/internal/parser"
 	"github.com/safebase/safebase/internal/proxy"
 )
@@ -40,7 +41,10 @@ func main() {
 		zap.String("environment", cfg.Environment),
 		zap.String("postgres_proxy", fmt.Sprintf(":%d", cfg.Proxy.PostgresPort)),
 		zap.String("mysql_proxy", fmt.Sprintf(":%d", cfg.Proxy.MySQLPort)),
+		zap.String("metrics", fmt.Sprintf(":%d", cfg.Proxy.MetricsPort)),
 	)
+
+	metrics.StartServer(fmt.Sprintf(":%d", cfg.Proxy.MetricsPort), log)
 
 	// Audit logger
 	auditor, err := audit.NewLogger(cfg.Audit.Path, cfg.Environment, cfg.Audit.Enabled)

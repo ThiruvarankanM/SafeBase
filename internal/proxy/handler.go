@@ -10,7 +10,9 @@ import (
 	"github.com/safebase/safebase/internal/audit"
 	"github.com/safebase/safebase/internal/auth"
 	"github.com/safebase/safebase/internal/config"
+	"github.com/safebase/safebase/internal/metrics"
 	"github.com/safebase/safebase/internal/parser"
+	"github.com/safebase/safebase/internal/shadow"
 )
 
 type Decision int
@@ -28,24 +30,43 @@ type QueryContext struct {
 	Database   string
 }
 
+// Queuer is the approval queue interface, allowing test mocks.
+type Queuer interface {
+	Submit(ctx context.Context, c *parser.Classification, userID, username, role, clientAddr, database, environment string) (*approval.Request, error)
+	Wait(ctx context.Context, requestID string) (approval.Status, error)
+}
+
+// Notifier is the notification interface, allowing test mocks.
+type Notifier interface {
+	NotifyPending(req *approval.Request) error
+	NotifyBlocked(req *approval.Request) error
+}
+
 type Handler struct {
 	cfg        *config.Config
 	classifier *parser.Classifier
-	queue      *approval.Queue
-	notifier   *approval.Notifier
+	queue      Queuer
+	notifier   Notifier
 	auditor    *audit.Logger
+	shadow     *shadow.Executor
 	log        *zap.Logger
 }
 
 func NewHandler(
 	cfg *config.Config,
 	classifier *parser.Classifier,
-	queue *approval.Queue,
-	notifier *approval.Notifier,
+	queue Queuer,
+	notifier Notifier,
 	auditor *audit.Logger,
 	log *zap.Logger,
 ) *Handler {
+	var shadowExec *shadow.Executor
+	if cfg.Shadow.Enabled && cfg.Shadow.PostgresURL != "" {
+		shadowExec = shadow.NewExecutor(cfg.Shadow.PostgresURL)
+		log.Info("shadow execution enabled")
+	}
 	return &Handler{
+		shadow: shadowExec,
 		cfg:        cfg,
 		classifier: classifier,
 		queue:      queue,
@@ -77,6 +98,7 @@ func (h *Handler) Process(ctx context.Context, qctx *QueryContext) (Decision, er
 	// AI agents: block all destructive ops immediately
 	if isAIAgent && c.QueryType.IsDestructive() {
 		h.auditor.LogQuery(c, audit.ActionQueryBlocked, userID, username, role, qctx.ClientAddr, qctx.Database)
+		metrics.Global.IncBlocked()
 		return DecisionBlock, fmt.Errorf("AI agent attempted destructive operation (%s) — blocked by SafeBase", c.QueryType.String())
 	}
 
@@ -94,6 +116,7 @@ func (h *Handler) Process(ctx context.Context, qctx *QueryContext) (Decision, er
 	switch c.Risk {
 	case parser.RiskLow:
 		h.auditor.LogQuery(c, audit.ActionQueryAllowed, userID, username, role, qctx.ClientAddr, qctx.Database)
+		metrics.Global.IncAllowed()
 		return DecisionAllow, nil
 
 	case parser.RiskMedium:
@@ -126,6 +149,23 @@ func (h *Handler) Process(ctx context.Context, qctx *QueryContext) (Decision, er
 }
 
 func (h *Handler) requestApproval(ctx context.Context, c *parser.Classification, qctx *QueryContext, userID, username, role string) (Decision, error) {
+	// Shadow execution: run on shadow DB first to get row impact
+	if h.shadow != nil && c.QueryType.IsWrite() {
+		result, err := h.shadow.Run(ctx, c)
+		if err != nil {
+			h.log.Warn("shadow execution failed", zap.Error(err))
+		} else if result.Error != "" {
+			h.log.Warn("shadow query error", zap.String("error", result.Error))
+		} else {
+			c.EstimatedRows = result.RowsAffected
+			c.Reason = fmt.Sprintf("%s — shadow dry-run: %s", c.Reason, result.CommandTag)
+			h.log.Info("shadow execution complete",
+				zap.String("tag", result.CommandTag),
+				zap.Int64("rows", result.RowsAffected),
+			)
+		}
+	}
+
 	req, err := h.queue.Submit(ctx, c, userID, username, role, qctx.ClientAddr, qctx.Database, h.cfg.Environment)
 	if err != nil {
 		h.log.Error("failed to submit approval request", zap.Error(err))
@@ -134,6 +174,7 @@ func (h *Handler) requestApproval(ctx context.Context, c *parser.Classification,
 	}
 
 	h.auditor.LogQuery(c, audit.ActionQueryPending, userID, username, role, qctx.ClientAddr, qctx.Database)
+	metrics.Global.IncPending()
 
 	// Notify (non-blocking — don't fail the query if Slack is down)
 	if c.Risk == parser.RiskCritical {
@@ -161,14 +202,17 @@ func (h *Handler) requestApproval(ctx context.Context, c *parser.Classification,
 			SQL:      c.SQL,
 			Risk:     c.Risk.String(),
 		})
+		metrics.Global.IncApproved()
 		return DecisionAllow, nil
 
 	case approval.StatusCanceled:
 		h.auditor.LogQuery(c, audit.ActionQueryCanceled, userID, username, role, qctx.ClientAddr, qctx.Database)
+		metrics.Global.IncCanceled()
 		return DecisionBlock, fmt.Errorf("query canceled by operator")
 
 	case approval.StatusTimeout:
 		h.auditor.LogQuery(c, audit.ActionQueryTimeout, userID, username, role, qctx.ClientAddr, qctx.Database)
+		metrics.Global.IncTimeout()
 		return DecisionBlock, fmt.Errorf("approval timeout — query blocked after %d seconds", h.cfg.Approval.TimeoutSeconds)
 
 	default:

@@ -26,7 +26,10 @@ type ProxyConfig struct {
 	Host         string `yaml:"host"`
 	PostgresPort int    `yaml:"postgres_port"`
 	MySQLPort    int    `yaml:"mysql_port"`
+	MetricsPort  int    `yaml:"metrics_port"`
 	TLS          bool   `yaml:"tls"`
+	TLSCert      string `yaml:"tls_cert"`
+	TLSKey       string `yaml:"tls_key"`
 }
 
 type DatabaseConfig struct {
@@ -125,6 +128,9 @@ func setDefaults(cfg *Config) {
 	}
 	if cfg.Proxy.MySQLPort == 0 {
 		cfg.Proxy.MySQLPort = 3307
+	}
+	if cfg.Proxy.MetricsPort == 0 {
+		cfg.Proxy.MetricsPort = 9090
 	}
 	if cfg.Approval.TimeoutSeconds == 0 {
 		cfg.Approval.TimeoutSeconds = 60

@@ -1,0 +1,63 @@
+proxy:
+  host: "0.0.0.0"
+  postgres_port: 5433
+  mysql_port: 3307
+  tls: false
+
+database:
+  host: "localhost"
+  postgres_port: 5432
+  mysql_port: 3306
+  name: ""
+  user: ""
+  password: ""
+
+risk:
+  low: allow
+  medium: notify
+  critical: block
+
+approval:
+  timeout_seconds: 60
+
+environment: development
+
+environments:
+  production:
+    extra_confirmation: true
+    risk_override: critical
+  development:
+    extra_confirmation: false
+
+ai_agents:
+  default_role: ai_agent
+  allow_reads: true
+  block_destructive: true
+
+notifications:
+  slack:
+    enabled: false
+    webhook_url: ""
+    channel: "#database-alerts"
+  email:
+    enabled: false
+    from: ""
+    to: []
+
+audit:
+  enabled: true
+  path: "./audit.log"
+  max_size_mb: 100
+  max_backups: 10
+
+shadow:
+  enabled: false
+  postgres_url: ""
+
+recovery:
+  enabled: false
+  storage_path: "./wal-archive"
+
+auth:
+  jwt_secret: "change-this-in-production"
+  token_expiry_hours: 24

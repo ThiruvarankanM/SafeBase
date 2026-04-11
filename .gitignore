@@ -5,7 +5,6 @@ bin/
 
 # Go
 vendor/
-go.sum
 
 # Audit logs (runtime data, not source)
 *.log

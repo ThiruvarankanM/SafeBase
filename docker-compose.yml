@@ -3,6 +3,7 @@ version: "3.9"
 services:
   # ── SafeBase Proxy ─────────────────────────────────────────────
   safebase-proxy:
+    image: ghcr.io/thiruvarankanm/safebase:latest
     build:
       context: .
       dockerfile: Dockerfile

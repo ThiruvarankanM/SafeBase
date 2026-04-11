@@ -6,6 +6,21 @@ It sits between your app and your database. You change one line — your connect
 
 ---
 
+## Install (one line)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ThiruvarankanM/SafeBase/main/install.sh | sh
+```
+
+This will:
+- Download the right binary for your OS and architecture
+- Install `safebase-proxy` and `safebase-mcp` to `/usr/local/bin`
+- Create a default `safebase.yml` in your current directory
+- **Auto-configure Claude Desktop** as an MCP server (if installed on macOS)
+- Print the config snippet for Cursor
+
+---
+
 ## The Problem
 
 Every day, databases get wiped by accident.
@@ -30,54 +45,70 @@ SafeBase reads every query before it reaches your database. Depending on how dan
 | Risk | Example | What happens |
 |---|---|---|
 | Low | `SELECT *`, `INSERT` | Passes through instantly |
-| Medium | `DELETE WHERE id = 5` | Slack alert sent, 60 seconds to cancel |
+| Medium | `DELETE WHERE id = 5` | Slack alert, 60 seconds to cancel |
 | Critical | `DROP TABLE`, `DELETE` without WHERE | Blocked — needs a human to approve |
 | AI Agent | Any write | Always needs human approval |
 
 ---
 
-## Setup in 2 Steps
+## Option 1 — Database Proxy
 
-**Step 1 — Start SafeBase**
-
-```bash
-docker compose up -d
-```
-
-**Step 2 — Change your connection string**
+Change one line in your app:
 
 ```bash
 # Before
 DATABASE_URL=postgresql://user:pass@your-db:5432/mydb
 
-# After (just change the host and port)
+# After (just change the host + port)
 DATABASE_URL=postgresql://user:pass@localhost:5433/mydb
 ```
 
-That's it. Your app works exactly the same. SafeBase handles everything in the background.
+Start SafeBase:
+```bash
+docker compose up -d
+```
+
+Your app works exactly the same. SafeBase is invisible until something dangerous runs.
+
+---
+
+## Option 2 — MCP Server (Claude / Cursor)
+
+After running the install script, SafeBase is already added to Claude Desktop automatically.
+
+For **Cursor**, add this to `.cursor/mcp.json` in your project:
+
+```json
+{
+  "mcpServers": {
+    "safebase": {
+      "command": "/usr/local/bin/safebase-mcp",
+      "args": ["--config", "/path/to/safebase.yml"]
+    }
+  }
+}
+```
+
+Once connected, every database query from Claude or Cursor routes through SafeBase. AI tools get read-only access by default. Destructive operations are blocked automatically.
+
+The AI tools will see these SafeBase tools:
+- `safebase_query` — run a SQL query through safety checks
+- `safebase_classify` — preview the risk level before running
+- `safebase_pending` — list queries waiting for approval
+- `safebase_approve` / `safebase_cancel` — approve or reject
 
 ---
 
 ## What You Get
 
-- **Approval dashboard** — open `http://localhost:3000` to approve or cancel pending queries
-- **Slack alerts** — get notified before anything dangerous runs
-- **Audit log** — every write operation is logged forever, tamper-proof
-- **Shadow execution** — run the query on a copy first, see exactly how many rows it will affect
-- **AI agent protection** — Claude, Cursor, Copilot get read-only access by default
-- **MCP server** — plug SafeBase directly into Claude Desktop or Cursor as an MCP server
-- **Metrics** — Prometheus-compatible endpoint at `http://localhost:9090/metrics`
-- **TLS** — encrypted connections supported (configure cert/key in `safebase.yml`)
-
----
-
-## For AI Tools (Claude / Cursor)
-
-Add SafeBase as an MCP server and every database query from your AI tools automatically goes through SafeBase — no extra setup needed.
-
-```bash
-make mcp-config   # prints the exact config snippet to add
-```
+- **Approval dashboard** — `http://localhost:3000` to approve/cancel queries in one click
+- **Slack alerts** — notified before anything dangerous runs, with approve/cancel buttons
+- **Audit log** — every write logged forever, tamper-proof
+- **Shadow execution** — run query on a copy first, see exact row impact before touching real data
+- **AI agent protection** — Claude, Cursor, Copilot blocked from destructive operations
+- **MCP server** — native integration with all MCP-compatible AI tools
+- **Metrics** — `http://localhost:9090/metrics` (Prometheus-compatible)
+- **TLS** — encrypted proxy connections supported
 
 ---
 
@@ -94,7 +125,7 @@ make mcp-config   # prints the exact config snippet to add
 
 ## Configuration
 
-Edit `safebase.yml` to point to your real database and configure notifications:
+Edit `safebase.yml`:
 
 ```yaml
 database:
@@ -106,18 +137,20 @@ notifications:
     enabled: true
     webhook_url: https://hooks.slack.com/your-webhook
 
-environment: production   # changes risk behavior for prod vs dev
+environment: production
 ```
 
 ---
 
-## Running Locally (without Docker)
+## Docker
 
 ```bash
-# Install Go 1.22+, then:
-make build        # build the proxy and MCP server
-make run-proxy    # start the proxy
-make run-dashboard  # start the dashboard (needs Node.js)
+# Start everything (proxy + dashboard + Redis)
+docker compose up -d
+
+# Proxy:     localhost:5433 (PostgreSQL), localhost:3307 (MySQL)
+# Dashboard: http://localhost:3000
+# Metrics:   http://localhost:9090/metrics
 ```
 
 ---
@@ -125,15 +158,17 @@ make run-dashboard  # start the dashboard (needs Node.js)
 ## Project Layout
 
 ```
-cmd/proxy/       → proxy server entry point
-cmd/mcp/         → MCP server entry point
+cmd/proxy/       → proxy server
+cmd/mcp/         → MCP server (for Claude/Cursor)
 internal/
   config/        → reads safebase.yml
-  parser/        → figures out if a query is dangerous
-  proxy/         → intercepts PostgreSQL + MySQL traffic
-  approval/      → holds queries for human review (via Redis)
-  audit/         → writes tamper-proof logs
-  auth/          → manages roles and permissions
-mcp/             → MCP server (for Claude/Cursor integration)
-dashboard/       → approval UI (Next.js)
+  parser/        → SQL risk classification
+  proxy/         → PostgreSQL + MySQL wire protocol handlers
+  approval/      → Redis queue + Slack notifications
+  audit/         → immutable audit log
+  auth/          → JWT-based RBAC
+  shadow/        → dry-run execution on shadow DB
+  metrics/       → Prometheus metrics + /health
+mcp/             → MCP JSON-RPC protocol server
+dashboard/       → Next.js approval UI
 ```

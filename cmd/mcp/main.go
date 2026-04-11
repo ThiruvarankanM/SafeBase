@@ -25,7 +25,6 @@ func main() {
 
 	// MCP uses stderr for logs (stdout is the MCP protocol wire)
 	log, _ := zap.NewProduction(zap.WithCaller(false))
-	log = log.WithOptions(zap.WrapCore(func(c zap.Core) zap.Core { return c }))
 	defer log.Sync()
 
 	cfg, err := config.Load(*configPath)

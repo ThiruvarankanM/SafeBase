@@ -96,10 +96,27 @@ The install script adds this to Claude Desktop for you on macOS.
 
 ## Gate migrations in CI
 
-`safebase check` exits with code 1 if any statement is CRITICAL:
+Add one step to any GitHub workflow. The build fails if a migration has a CRITICAL statement, and the job summary shows which one:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: ThiruvarankanM/SafeBase@v0
+  with:
+    files: migrations/**/*.sql
+```
+
+Or run it anywhere. It exits with code 1 on anything CRITICAL:
 
 ```bash
-cat migrations/*.sql | safebase check
+safebase check migrations/*.sql
+```
+
+```
+migrations/002_cleanup.sql
+MEDIUM    UPDATE users SET age = 0 WHERE age IS NULL
+          UPDATE with WHERE clause
+CRITICAL  DELETE FROM sessions
+          DELETE without WHERE clause — will delete all rows in table
 ```
 
 ## Install

@@ -16,6 +16,8 @@ Safe queries pass straight through. `DROP TABLE` waits for a human.
 
 <img src="docs/demo.gif" alt="SafeBase rating queries and holding a DROP TABLE until a human cancels it" width="820">
 
+**[▶ Watch the 90-second demo on YouTube](https://youtu.be/tgs0F4XOiPk)**
+
 </div>
 
 ## Why

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-11
 
 ### Added
 - `safebase check`: rate SQL from the command line, or pipe a migration file in. Exits 1 on

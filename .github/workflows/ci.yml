@@ -11,6 +11,18 @@ jobs:
   go:
     name: Go
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +39,8 @@ jobs:
 
       - name: Test
         run: go test ./... -race -count=1
+        env:
+          SAFEBASE_TEST_PG: postgres://postgres:secret@127.0.0.1:5432/postgres
 
       - name: Vet
         run: go vet ./...

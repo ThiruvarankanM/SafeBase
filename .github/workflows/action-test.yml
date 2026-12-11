@@ -1,0 +1,32 @@
+name: Action test
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Safe migrations pass
+        uses: ./
+        with:
+          files: testdata/migrations/safe/*.sql
+
+      - name: Dangerous migrations fail
+        id: dangerous
+        continue-on-error: true
+        uses: ./
+        with:
+          files: testdata/**/*.sql
+
+      - name: Expect the dangerous check to have failed
+        if: steps.dangerous.outcome != 'failure'
+        run: exit 1

@@ -1,0 +1,87 @@
+name: SafeBase SQL check
+description: Fail the build when a migration contains dangerous SQL (DROP TABLE, DELETE without WHERE, ...).
+author: ThiruvarankanM
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  files:
+    description: Glob(s) of SQL files to check, separated by spaces. ** is supported.
+    default: "**/*.sql"
+  version:
+    description: SafeBase release to use, e.g. v0.3.0. Defaults to the latest release.
+    default: latest
+  agent:
+    description: Rate the SQL as if an AI agent sent it (stricter).
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install safebase
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64)   suffix=linux-amd64 ;;
+          Linux-ARM64) suffix=linux-arm64 ;;
+          macOS-X64)   suffix=macos-amd64 ;;
+          macOS-ARM64) suffix=macos-arm64 ;;
+          *) echo "::error::Unsupported runner ${RUNNER_OS}-${RUNNER_ARCH}"; exit 1 ;;
+        esac
+        if [ "$VERSION" = latest ]; then
+          url="https://github.com/ThiruvarankanM/SafeBase/releases/latest/download/safebase-${suffix}"
+        else
+          url="https://github.com/ThiruvarankanM/SafeBase/releases/download/${VERSION}/safebase-${suffix}"
+        fi
+        mkdir -p "$RUNNER_TEMP/safebase"
+        curl -fsSL "$url" -o "$RUNNER_TEMP/safebase/safebase"
+        chmod +x "$RUNNER_TEMP/safebase/safebase"
+        echo "$RUNNER_TEMP/safebase" >> "$GITHUB_PATH"
+
+    - name: Check SQL
+      shell: bash
+      env:
+        FILES: ${{ inputs.files }}
+        AGENT: ${{ inputs.agent }}
+      run: |
+        set -f
+        specs=()
+        for pattern in $FILES; do
+          specs+=(":(glob)$pattern")
+        done
+        set +f
+        files=()
+        while IFS= read -r f; do
+          files+=("$f")
+        done < <(git ls-files -- "${specs[@]}")
+        if [ ${#files[@]} -eq 0 ]; then
+          echo "No SQL files matched: $FILES"
+          exit 0
+        fi
+        flags=()
+        [ "$AGENT" = true ] && flags+=(--agent)
+
+        set +e
+        NO_COLOR=1 safebase check "${flags[@]}" "${files[@]}" | tee "$RUNNER_TEMP/safebase/report.txt"
+        code=${PIPESTATUS[0]}
+        set -e
+
+        {
+          echo "### SafeBase SQL check"
+          if [ "$code" -eq 1 ]; then
+            echo "❌ Dangerous SQL found. A human should review these statements before they run."
+          else
+            echo "✅ No CRITICAL statements in ${#files[@]} file(s)."
+          fi
+          echo '```'
+          cat "$RUNNER_TEMP/safebase/report.txt"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        if [ "$code" -eq 1 ]; then
+          echo "::error::SafeBase found CRITICAL SQL. See the job summary."
+        fi
+        exit "$code"

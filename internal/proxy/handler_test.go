@@ -7,11 +7,11 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/safebase/safebase/internal/approval"
-	"github.com/safebase/safebase/internal/audit"
-	"github.com/safebase/safebase/internal/auth"
-	"github.com/safebase/safebase/internal/config"
-	"github.com/safebase/safebase/internal/parser"
+	"github.com/ThiruvarankanM/SafeBase/internal/approval"
+	"github.com/ThiruvarankanM/SafeBase/internal/audit"
+	"github.com/ThiruvarankanM/SafeBase/internal/auth"
+	"github.com/ThiruvarankanM/SafeBase/internal/config"
+	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 )
 
 // mockQueue returns a fixed status for every Wait call.

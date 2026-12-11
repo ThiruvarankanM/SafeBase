@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/safebase/safebase/internal/parser"
+	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 )
 
 type Action string

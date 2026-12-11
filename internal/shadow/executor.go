@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/safebase/safebase/internal/parser"
+	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 )
 
 type Result struct {

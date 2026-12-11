@@ -1,4 +1,4 @@
-module github.com/safebase/safebase
+module github.com/ThiruvarankanM/SafeBase
 
 go 1.22
 

@@ -10,7 +10,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/safebase/safebase/internal/config"
+	"github.com/ThiruvarankanM/SafeBase/internal/config"
 )
 
 type Server struct {

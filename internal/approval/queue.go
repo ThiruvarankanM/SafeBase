@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
-	"github.com/safebase/safebase/internal/parser"
+	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 )
 
 type Status string

@@ -11,12 +11,12 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/safebase/safebase/internal/approval"
-	"github.com/safebase/safebase/internal/audit"
-	"github.com/safebase/safebase/internal/config"
-	"github.com/safebase/safebase/internal/parser"
-	"github.com/safebase/safebase/internal/proxy"
-	safemcp "github.com/safebase/safebase/mcp"
+	"github.com/ThiruvarankanM/SafeBase/internal/approval"
+	"github.com/ThiruvarankanM/SafeBase/internal/audit"
+	"github.com/ThiruvarankanM/SafeBase/internal/config"
+	"github.com/ThiruvarankanM/SafeBase/internal/parser"
+	"github.com/ThiruvarankanM/SafeBase/internal/proxy"
+	safemcp "github.com/ThiruvarankanM/SafeBase/mcp"
 )
 
 func main() {

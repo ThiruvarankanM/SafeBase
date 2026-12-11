@@ -9,8 +9,8 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/safebase/safebase/internal/auth"
-	"github.com/safebase/safebase/internal/config"
+	"github.com/ThiruvarankanM/SafeBase/internal/auth"
+	"github.com/ThiruvarankanM/SafeBase/internal/config"
 )
 
 const (

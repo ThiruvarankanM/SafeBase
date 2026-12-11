@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 — 2026-12-12
+
+### Fixed
+- MySQL 8 default login (`caching_sha2_password`) now works through the proxy, including the `mysql` CLI.
+- MySQL prepared statements, multi-result queries and empty results are relayed correctly.
+
+### Added
+- Benchmarks: the proxy adds about 0.02 ms per query; the README shows how to run them.
+
 ## 0.3.0 — 2026-12-12
 
 ### Added

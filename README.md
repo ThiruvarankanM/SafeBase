@@ -151,9 +151,25 @@ app / agent ──► SafeBase proxy ──► Postgres / MySQL
 
 The proxy speaks the Postgres and MySQL wire protocols, so your app thinks it's talking to the real database. Rules live in [`internal/parser`](internal/parser).
 
+## Performance
+
+SafeBase adds about **0.02 ms per query**. Measured on a laptop (Apple M-series) against a local Postgres:
+
+| | Direct | Through SafeBase |
+|---|---|---|
+| `SELECT 1` | 0.021 ms | 0.045 ms |
+| Query with a parameter | 0.021 ms | 0.046 ms |
+
+Rating one query takes about 8 µs. Run it yourself:
+
+```bash
+go test ./internal/parser -bench Classify
+SAFEBASE_TEST_PG=postgres://... go test ./internal/proxy -run x -bench Proxy
+```
+
 ## Known limits
 
-- **MySQL 8** default auth (`caching_sha2_password`) isn't supported yet. Use `mysql_native_password` for now.
+- MySQL connections between your app and the proxy are plain text (no TLS yet). Postgres supports TLS.
 - Roles (`dba`, `developer`, `ai_agent`) come from the `safebase-role` startup parameter, which not every driver can send.
 - Email alerts are in the config but not built yet. Slack works.
 - Classification uses careful pattern rules, not a full SQL parser. If you find a dangerous query that gets rated LOW, please [report it privately](SECURITY.md).

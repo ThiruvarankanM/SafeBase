@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"strings"
 
 	"github.com/ThiruvarankanM/SafeBase/internal/parser"
@@ -16,7 +17,8 @@ const usage = `SafeBase — catch dangerous SQL before it runs.
 
 Usage:
   safebase check [--agent] "SQL" ["SQL" ...]   rate each query
-  safebase check [--agent] < migration.sql     rate a whole file
+  safebase check [--agent] migrations/*.sql    rate every statement in files
+  safebase check [--agent] < migration.sql     rate a script from stdin
   safebase version
 
 check exits with status 1 if anything is CRITICAL, so it works as a CI gate.
@@ -32,7 +34,7 @@ func main() {
 	case "check":
 		os.Exit(check(os.Args[2:], os.Stdin, os.Stdout))
 	case "version", "--version":
-		fmt.Println("safebase", version)
+		fmt.Println("safebase", currentVersion())
 	default:
 		fmt.Print(usage)
 		os.Exit(2)
@@ -46,30 +48,66 @@ func check(args []string, stdin io.Reader, out io.Writer) int {
 		return 2
 	}
 
-	queries := fs.Args()
-	if len(queries) == 0 {
+	c := parser.NewClassifier()
+	code := 0
+	rate := func(queries []string) {
+		for _, q := range queries {
+			r := c.Classify(q, *agent)
+			fmt.Fprintf(out, "%s%-8s%s  %s\n", color(r.Risk), r.Risk, reset(), oneLine(q))
+			fmt.Fprintf(out, "          %s\n", r.Reason)
+			if r.Risk == parser.RiskCritical {
+				code = 1
+			}
+		}
+	}
+
+	if fs.NArg() == 0 {
 		data, err := io.ReadAll(stdin)
 		if err != nil {
 			fmt.Fprintln(out, "read stdin:", err)
 			return 2
 		}
-		queries = []string{string(data)}
+		rate(parser.Statements(string(data)))
+		return code
 	}
-
-	c := parser.NewClassifier()
-	code := 0
-	for _, q := range queries {
-		r := c.Classify(q, *agent)
-		fmt.Fprintf(out, "%s%-8s%s  %s\n", color(r.Risk), r.Risk, reset(), oneLine(q))
-		fmt.Fprintf(out, "          %s\n", r.Reason)
-		if r.Risk == parser.RiskCritical {
-			code = 1
+	for _, arg := range fs.Args() {
+		if !strings.HasSuffix(strings.ToLower(arg), ".sql") {
+			rate([]string{arg})
+			continue
 		}
+		data, err := os.ReadFile(arg)
+		if err != nil {
+			fmt.Fprintln(out, err)
+			return 2
+		}
+		fmt.Fprintf(out, "\n%s\n", arg)
+		rate(parser.Statements(string(data)))
 	}
 	return code
 }
 
+// currentVersion falls back to the module version when built with go install.
+func currentVersion() string {
+	if version != "dev" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return bi.Main.Version
+	}
+	return version
+}
+
 func oneLine(q string) string {
+	for {
+		q = strings.TrimSpace(q)
+		if strings.HasPrefix(q, "--") && strings.Contains(q, "\n") {
+			q = q[strings.Index(q, "\n"):]
+		} else if strings.HasPrefix(q, "/*") && strings.Contains(q, "*/") {
+			q = q[strings.Index(q, "*/")+2:]
+		} else {
+			break
+		}
+	}
 	q = strings.Join(strings.Fields(q), " ")
 	if len(q) > 70 {
 		q = q[:67] + "..."

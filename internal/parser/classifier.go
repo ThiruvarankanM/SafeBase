@@ -15,6 +15,9 @@ var (
 	reAlter    = regexp.MustCompile(`(?i)^\s*ALTER\b`)
 	reCreate   = regexp.MustCompile(`(?i)^\s*CREATE\b`)
 	reGrant    = regexp.MustCompile(`(?i)^\s*GRANT\b`)
+	reVacuum   = regexp.MustCompile(`(?i)^\s*(VACUUM|ANALYZE)\b`)
+	reCall     = regexp.MustCompile(`(?i)^\s*CALL\b`)
+	reDropView = regexp.MustCompile(`(?i)^\s*DROP\s+(MATERIALIZED\s+)?VIEW\b`)
 	reRevoke   = regexp.MustCompile(`(?i)^\s*REVOKE\b`)
 
 	reWhere       = regexp.MustCompile(`(?i)\bWHERE\b`)
@@ -121,6 +124,11 @@ func assessRisk(sql string, qtype QueryType, hasWhere bool, isAIAgent bool) (Ris
 		return RiskCritical, "DROP TABLE detected — table will be permanently removed"
 	}
 
+	// DROP VIEW / MATERIALIZED VIEW — medium: the view goes, the table stays
+	if reDropView.MatchString(sql) {
+		return RiskMedium, "DROP VIEW detected — the view is removed; the table it reads from is kept"
+	}
+
 	// TRUNCATE — always critical
 	if qtype == QueryTruncate {
 		return RiskCritical, "TRUNCATE removes all rows with no WHERE clause possible"
@@ -167,7 +175,17 @@ func assessRisk(sql string, qtype QueryType, hasWhere bool, isAIAgent bool) (Ris
 
 	// GRANT / REVOKE — medium
 	if qtype == QueryGrant || qtype == QueryRevoke {
-		return RiskMedium, "Permission change detected"
+		return RiskMedium, "Permission change detected — who can read or write the table changes, and it stays changed until revoked"
+	}
+
+	// VACUUM / ANALYZE — maintenance, no rows change, but the table is locked
+	if reVacuum.MatchString(sql) {
+		return RiskLow, "VACUUM or ANALYZE — maintenance that rewrites table files and locks the table while it runs; no rows change"
+	}
+
+	// CALL — the procedure body is not visible here
+	if reCall.MatchString(sql) {
+		return RiskMedium, "CALL runs a stored procedure — this tool cannot see what the procedure changes"
 	}
 
 	// DROP INDEX / DROP VIEW (not table) — medium
@@ -183,7 +201,10 @@ func assessRisk(sql string, qtype QueryType, hasWhere bool, isAIAgent bool) (Ris
 	if qtype == QuerySelect {
 		return RiskLow, "Read-only query"
 	}
-	return RiskLow, "Safe write — adds data without changing existing rows"
+	if qtype == QueryInsert || qtype == QueryCreate {
+		return RiskLow, "Safe write — adds data without changing existing rows"
+	}
+	return RiskLow, "Statement this classifier does not know — read it before running"
 }
 
 func extractTables(sql string, qtype QueryType) []string {

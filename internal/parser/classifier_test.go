@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -247,5 +248,29 @@ func TestClassifier_CaseInsensitive(t *testing.T) {
 
 	if lower.Risk != RiskCritical || upper.Risk != RiskCritical || mixed.Risk != RiskCritical {
 		t.Error("classifier must be case-insensitive")
+	}
+}
+
+// The reason is what a person reads before approving a statement, so it has to
+// name what happens. "Safe write — adds data without changing existing rows" on
+// a VACUUM or a CALL says the opposite of the truth (ThiruvarankanM/SafeBase#8).
+func TestClassifier_ReasonsSayWhatHappens(t *testing.T) {
+	tests := []struct {
+		name string
+		sql  string
+		want string
+	}{
+		{"VACUUM is maintenance, not a write", "VACUUM ANALYZE orders", "maintenance"},
+		{"CALL runs a procedure nobody can see", "CALL refund_order(42)", "procedure"},
+		{"GRANT changes who can reach the table", "GRANT SELECT ON orders TO analyst", "permission"},
+		{"DROP VIEW is not a table drop", "DROP VIEW daily_totals", "view"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := NewClassifier().Classify(tt.sql, false)
+			if !strings.Contains(strings.ToLower(result.Reason), tt.want) {
+				t.Errorf("reason %q does not mention %q", result.Reason, tt.want)
+			}
+		})
 	}
 }

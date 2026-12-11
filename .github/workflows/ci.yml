@@ -31,6 +31,9 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      - name: Format
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+
   # ── Dashboard: build ─────────────────────────────────────────────
   dashboard:
     name: Dashboard

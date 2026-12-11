@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 — 2026-12-11
+
+### Fixed
+- Docker image build (it used an older Go than go.mod requires).
+
 ## 0.2.0 — 2026-12-11
 
 ### Added

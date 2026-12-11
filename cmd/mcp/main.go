@@ -16,7 +16,6 @@ import (
 	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 	"github.com/ThiruvarankanM/SafeBase/internal/proxy"
 	safemcp "github.com/ThiruvarankanM/SafeBase/mcp"
-	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -40,7 +39,11 @@ func main() {
 	}
 	defer auditor.Close()
 
-	rdb := redis.NewClient(&redis.Options{Addr: "localhost:6379"})
+	rdb, err := approval.RedisFromEnv()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "redis config: %v\n", err)
+		os.Exit(1)
+	}
 	queue := approval.NewQueue(rdb, cfg.Approval.TimeoutSeconds)
 	notifier := approval.NewNotifier(
 		cfg.Notifications.Slack.WebhookURL,

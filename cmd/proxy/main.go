@@ -16,7 +16,6 @@ import (
 	"github.com/ThiruvarankanM/SafeBase/internal/metrics"
 	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 	"github.com/ThiruvarankanM/SafeBase/internal/proxy"
-	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -54,9 +53,10 @@ func main() {
 	defer auditor.Close()
 
 	// Redis
-	rdb := redis.NewClient(&redis.Options{
-		Addr: "localhost:6379",
-	})
+	rdb, err := approval.RedisFromEnv()
+	if err != nil {
+		log.Fatal("redis config", zap.Error(err))
+	}
 	ctx := context.Background()
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		log.Warn("redis unavailable — approval queue disabled", zap.Error(err))

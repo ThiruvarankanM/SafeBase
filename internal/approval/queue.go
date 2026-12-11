@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/ThiruvarankanM/SafeBase/internal/parser"
@@ -186,4 +187,17 @@ func (q *Queue) ListPending(ctx context.Context) ([]*Request, error) {
 		}
 	}
 	return requests, nil
+}
+
+// RedisFromEnv connects to REDIS_URL, or localhost when it is unset.
+func RedisFromEnv() (*redis.Client, error) {
+	url := os.Getenv("REDIS_URL")
+	if url == "" {
+		url = "redis://localhost:6379"
+	}
+	opt, err := redis.ParseURL(url)
+	if err != nil {
+		return nil, fmt.Errorf("parse REDIS_URL: %w", err)
+	}
+	return redis.NewClient(opt), nil
 }

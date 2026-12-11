@@ -21,6 +21,7 @@ const (
 	pgMsgSync          = 'S'
 	pgMsgReadyForQuery = 'Z'
 	pgSSLRequest       = 80877103
+	pgGSSENCRequest    = 80877104
 )
 
 type pgSession struct {
@@ -46,18 +47,13 @@ func handlePostgres(clientConn net.Conn, cfg *config.Config, handler *Handler, l
 		return
 	}
 
-	// Handle SSL request
-	if len(startupData) == 8 {
-		version := binary.BigEndian.Uint32(startupData[4:8])
-		if version == pgSSLRequest {
-			// Decline SSL — send 'N'
-			clientConn.Write([]byte{'N'})
-			// Read the actual startup message
-			startupData, err = readStartupMessage(clientConn)
-			if err != nil {
-				log.Error("read startup after ssl decline", zap.Error(err))
-				return
-			}
+	// Decline SSL and GSS encryption requests until the real startup message arrives
+	for isEncryptionRequest(startupData) {
+		clientConn.Write([]byte{'N'})
+		startupData, err = readStartupMessage(clientConn)
+		if err != nil {
+			log.Error("read startup after encryption decline", zap.Error(err))
+			return
 		}
 	}
 
@@ -140,15 +136,13 @@ func (s *pgSession) proxyAuthHandshake() error {
 			return fmt.Errorf("write auth to client: %w", err)
 		}
 
-		if msgType == pgMsgReadyForQuery {
+		switch msgType {
+		case pgMsgReadyForQuery:
 			return nil
-		}
-
-		// If server sends auth request, forward client's response
-		if msgType == 'R' {
-			authType := binary.BigEndian.Uint32(body[:4])
-			if authType != 0 { // Not AuthOK
-				// Read client's auth response
+		case 'E':
+			return fmt.Errorf("server rejected login: %s", pgErrorMessage(body))
+		case 'R':
+			if len(body) >= 4 && authNeedsReply(binary.BigEndian.Uint32(body[:4])) {
 				clientMsgType, clientBody, err := readPGMessage(s.clientConn)
 				if err != nil {
 					return fmt.Errorf("read client auth response: %w", err)
@@ -159,6 +153,38 @@ func (s *pgSession) proxyAuthHandshake() error {
 			}
 		}
 	}
+}
+
+// authNeedsReply reports whether the client answers this auth request.
+// AuthOK (0) and SASLFinal (12) carry no reply, so waiting would hang.
+func authNeedsReply(authType uint32) bool {
+	switch authType {
+	case 3, 5, 7, 8, 9, 10, 11: // cleartext, MD5, GSS, GSSContinue, SSPI, SASL, SASLContinue
+		return true
+	}
+	return false
+}
+
+func isEncryptionRequest(startup []byte) bool {
+	if len(startup) != 8 {
+		return false
+	}
+	code := binary.BigEndian.Uint32(startup[4:8])
+	return code == pgSSLRequest || code == pgGSSENCRequest
+}
+
+func pgErrorMessage(body []byte) string {
+	for i := 0; i < len(body) && body[i] != 0; {
+		end := indexNull(body, i+1)
+		if end < 0 {
+			break
+		}
+		if body[i] == 'M' {
+			return string(body[i+1 : end])
+		}
+		i = end + 1
+	}
+	return "unknown error"
 }
 
 func (s *pgSession) runQueryLoop() {

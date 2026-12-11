@@ -7,6 +7,8 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"go.uber.org/zap"
 
@@ -32,6 +34,9 @@ type pgSession struct {
 	handler    *Handler
 	cfg        *config.Config
 	log        *zap.Logger
+
+	mu       sync.Mutex // guards writes to clientConn
+	txStatus atomic.Uint32
 }
 
 func handlePostgres(clientConn net.Conn, cfg *config.Config, handler *Handler, log *zap.Logger) {
@@ -188,6 +193,9 @@ func pgErrorMessage(body []byte) string {
 }
 
 func (s *pgSession) runQueryLoop() {
+	s.txStatus.Store('I')
+	go s.relayServerToClient()
+
 	for {
 		msgType, body, err := readPGMessage(s.clientConn)
 		if err != nil {
@@ -203,158 +211,111 @@ func (s *pgSession) runQueryLoop() {
 			return
 
 		case pgMsgQuery:
-			sql := extractCString(body)
-			s.handleQuery(sql, msgType, body)
+			if msg, blocked := s.check(extractCString(body)); blocked {
+				// The server is idle, so we answer for it
+				s.writeClient('E', pgErrorBody(msg))
+				s.writeClient(pgMsgReadyForQuery, []byte{byte(s.txStatus.Load())})
+				continue
+			}
 
 		case pgMsgParse:
-			// Extended query: Parse message contains SQL
-			sql := s.extractParseSQL(body)
-			if sql != "" {
-				decision, err := s.processQuery(sql)
-				if err != nil || decision == DecisionBlock {
-					errMsg := "query blocked by SafeBase"
-					if err != nil {
-						errMsg = err.Error()
-					}
-					s.sendErrorAndSync(errMsg)
-					// Drain remaining extended query messages until Sync
-					s.drainUntilSync()
-					continue
+			if msg, blocked := s.check(s.extractParseSQL(body)); blocked {
+				// Skip the rest of this batch, then let the server close it with ReadyForQuery
+				s.writeClient('E', pgErrorBody(msg))
+				if !s.skipUntilSync() {
+					return
 				}
+				msgType, body = pgMsgSync, nil
 			}
-			// Forward Parse + rest of extended query
-			writePGMessage(s.serverConn, msgType, body)
-			s.forwardUntilReady()
+		}
 
-		default:
-			// Forward everything else transparently
-			if err := writePGMessage(s.serverConn, msgType, body); err != nil {
-				s.log.Error("forward message to server", zap.Error(err))
-				return
-			}
-			s.forwardUntilReady()
+		if err := writePGMessage(s.serverConn, msgType, body); err != nil {
+			s.log.Error("forward message to server", zap.Error(err))
+			return
 		}
 	}
 }
 
-func (s *pgSession) handleQuery(sql string, msgType byte, body []byte) {
-	// Skip empty or non-DML statements
-	trimmed := strings.TrimSpace(sql)
-	if trimmed == "" {
-		writePGMessage(s.serverConn, msgType, body)
-		s.forwardUntilReady()
-		return
-	}
-
-	clientAddr := s.clientConn.RemoteAddr().String()
-
-	qctx := &QueryContext{
-		SQL:        sql,
-		User:       s.user,
-		ClientAddr: clientAddr,
-		Database:   s.database,
-	}
-
-	// Run through safety pipeline
-	pipeCtx, cancel := contextWithTimeout(s.cfg.Approval.TimeoutSeconds)
-	defer cancel()
-
-	decision, err := s.handler.Process(pipeCtx, qctx)
-
-	if decision == DecisionBlock || err != nil {
-		errMsg := "query blocked by SafeBase"
-		if err != nil {
-			errMsg = err.Error()
-		}
-		s.sendErrorAndSync(errMsg)
-		return
-	}
-
-	// Approved — forward to real database
-	if err := writePGMessage(s.serverConn, msgType, body); err != nil {
-		s.log.Error("forward query to server", zap.Error(err))
-		return
-	}
-	s.forwardUntilReady()
-}
-
-func (s *pgSession) forwardUntilReady() {
+// relayServerToClient copies every server message to the client as it arrives.
+func (s *pgSession) relayServerToClient() {
+	defer s.clientConn.Close()
 	for {
 		msgType, body, err := readPGMessage(s.serverConn)
 		if err != nil {
-			s.log.Error("read from server", zap.Error(err))
 			return
 		}
-
-		if err := writePGMessage(s.clientConn, msgType, body); err != nil {
-			s.log.Error("write to client", zap.Error(err))
-			return
+		if msgType == pgMsgReadyForQuery && len(body) == 1 {
+			s.txStatus.Store(uint32(body[0]))
 		}
-
-		if msgType == pgMsgReadyForQuery {
+		if err := s.writeClient(msgType, body); err != nil {
 			return
 		}
 	}
 }
 
-func (s *pgSession) drainUntilSync() {
+func (s *pgSession) writeClient(msgType byte, body []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return writePGMessage(s.clientConn, msgType, body)
+}
+
+func (s *pgSession) skipUntilSync() bool {
 	for {
 		msgType, _, err := readPGMessage(s.clientConn)
-		if err != nil {
-			return
+		if err != nil || msgType == pgMsgTerminate {
+			return false
 		}
 		if msgType == pgMsgSync {
-			return
+			return true
 		}
 	}
 }
 
-func (s *pgSession) sendErrorAndSync(message string) {
-	// Build PostgreSQL error response
-	var errBody []byte
-	errBody = append(errBody, 'S', 'E', 'R', 'R', 'O', 'R', 0)
-	errBody = append(errBody, 'C')
-	errBody = append(errBody, '4', '2', '5', '0', '1', 0) // insufficient_privilege
-	errBody = append(errBody, 'M')
-	errBody = append(errBody, []byte(message)...)
-	errBody = append(errBody, 0, 0)
-
-	writePGMessage(s.clientConn, 'E', errBody)
-	// Send ReadyForQuery so client knows we're done
-	writePGMessage(s.clientConn, pgMsgReadyForQuery, []byte{'I'})
-}
-
-func (s *pgSession) extractParseSQL(body []byte) string {
-	// Parse message format: name (cstring) + query (cstring) + param count + param types
-	if len(body) < 2 {
-		return ""
+// check runs sql through the safety pipeline and returns the reason when it is blocked.
+func (s *pgSession) check(sql string) (string, bool) {
+	if strings.TrimSpace(sql) == "" {
+		return "", false
 	}
-	// Skip the statement name (first null-terminated string)
-	nameEnd := indexNull(body, 0)
-	if nameEnd < 0 || nameEnd+1 >= len(body) {
-		return ""
-	}
-	// SQL starts after the name
-	sqlStart := nameEnd + 1
-	sqlEnd := indexNull(body, sqlStart)
-	if sqlEnd < 0 {
-		return ""
-	}
-	return string(body[sqlStart:sqlEnd])
-}
-
-// Wrapper to use in handleQuery
-func (s *pgSession) processQuery(sql string) (Decision, error) {
-	import_ctx, cancel := contextWithTimeout(s.cfg.Approval.TimeoutSeconds + 5)
+	ctx, cancel := contextWithTimeout(s.cfg.Approval.TimeoutSeconds)
 	defer cancel()
 
-	qctx := &QueryContext{
+	decision, err := s.handler.Process(ctx, &QueryContext{
 		SQL:        sql,
 		User:       s.user,
 		ClientAddr: s.clientConn.RemoteAddr().String(),
 		Database:   s.database,
+	})
+	if err != nil {
+		return err.Error(), true
 	}
-	return s.handler.Process(import_ctx, qctx)
+	if decision == DecisionBlock {
+		return "query blocked by SafeBase", true
+	}
+	return "", false
+}
+
+func pgErrorBody(message string) []byte {
+	var b []byte
+	b = append(b, 'S')
+	b = append(b, "ERROR"...)
+	b = append(b, 0, 'C')
+	b = append(b, "42501"...) // insufficient_privilege
+	b = append(b, 0, 'M')
+	b = append(b, "SafeBase: "+message...)
+	return append(b, 0, 0)
+}
+
+func (s *pgSession) extractParseSQL(body []byte) string {
+	// Parse message: statement name (cstring), then query (cstring)
+	nameEnd := indexNull(body, 0)
+	if nameEnd < 0 || nameEnd+1 >= len(body) {
+		return ""
+	}
+	sqlEnd := indexNull(body, nameEnd+1)
+	if sqlEnd < 0 {
+		return ""
+	}
+	return string(body[nameEnd+1 : sqlEnd])
 }
 
 // Wire protocol helpers

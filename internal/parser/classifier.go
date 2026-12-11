@@ -180,8 +180,10 @@ func assessRisk(sql string, qtype QueryType, hasWhere bool, isAIAgent bool) (Ris
 		return RiskMedium, "Schema change detected"
 	}
 
-	// INSERT / CREATE — low
-	return RiskLow, "Read or safe write operation"
+	if qtype == QuerySelect {
+		return RiskLow, "Read-only query"
+	}
+	return RiskLow, "Safe write — adds data without changing existing rows"
 }
 
 func extractTables(sql string, qtype QueryType) []string {

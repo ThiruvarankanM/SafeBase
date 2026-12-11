@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
 
 	"go.uber.org/zap"
@@ -68,7 +69,7 @@ func handlePostgres(clientConn net.Conn, cfg *config.Config, handler *Handler, l
 	}
 
 	// Connect to real database
-	serverAddr := fmt.Sprintf("%s:%d", cfg.Database.Host, cfg.Database.PostgresPort)
+	serverAddr := net.JoinHostPort(cfg.Database.Host, strconv.Itoa(cfg.Database.PostgresPort))
 	serverConn, err := net.Dial("tcp", serverAddr)
 	if err != nil {
 		log.Error("connect to postgres server", zap.Error(err), zap.String("addr", serverAddr))

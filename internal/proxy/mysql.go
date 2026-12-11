@@ -2,9 +2,9 @@ package proxy
 
 import (
 	"encoding/binary"
-	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
 
 	"go.uber.org/zap"
@@ -40,7 +40,7 @@ func handleMySQL(clientConn net.Conn, cfg *config.Config, handler *Handler, log 
 	log.Info("new mysql connection", zap.String("client", clientAddr))
 
 	// Connect to real MySQL server first (we need its handshake)
-	serverAddr := fmt.Sprintf("%s:%d", cfg.Database.Host, cfg.Database.MySQLPort)
+	serverAddr := net.JoinHostPort(cfg.Database.Host, strconv.Itoa(cfg.Database.MySQLPort))
 	serverConn, err := net.Dial("tcp", serverAddr)
 	if err != nil {
 		log.Error("connect to mysql server", zap.Error(err), zap.String("addr", serverAddr))

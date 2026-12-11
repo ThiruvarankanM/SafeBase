@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"net"
+	"strconv"
 	"sync"
 	"time"
 
@@ -35,8 +36,8 @@ func NewServer(cfg *config.Config, handler *Handler, log *zap.Logger) *Server {
 }
 
 func (s *Server) Start(ctx context.Context) error {
-	pgAddr := fmt.Sprintf("%s:%d", s.cfg.Proxy.Host, s.cfg.Proxy.PostgresPort)
-	mysqlAddr := fmt.Sprintf("%s:%d", s.cfg.Proxy.Host, s.cfg.Proxy.MySQLPort)
+	pgAddr := net.JoinHostPort(s.cfg.Proxy.Host, strconv.Itoa(s.cfg.Proxy.PostgresPort))
+	mysqlAddr := net.JoinHostPort(s.cfg.Proxy.Host, strconv.Itoa(s.cfg.Proxy.MySQLPort))
 
 	var tlsCfg *tls.Config
 	if s.cfg.Proxy.TLS && s.cfg.Proxy.TLSCert != "" && s.cfg.Proxy.TLSKey != "" {

@@ -36,25 +36,50 @@ func NewClassifier() *Classifier {
 	return &Classifier{}
 }
 
+// Classify returns the riskiest statement found in sql. Comments, string
+// literals, multiple statements and data-modifying CTEs are all accounted for.
 func (c *Classifier) Classify(sql string, isAIAgent bool) *Classification {
 	sql = strings.TrimSpace(sql)
-	if sql == "" {
-		return &Classification{Risk: RiskLow, QueryType: QueryOther, SQL: sql}
+	var worst *Classification
+	var tables []string
+	seen := map[string]bool{}
+
+	for _, backslashEscapes := range []bool{false, true} {
+		for _, stmt := range splitStatements(stripSQL(sql, backslashEscapes)) {
+			for _, part := range statementParts(stmt) {
+				r := classifyStatement(part, isAIAgent)
+				for _, t := range r.TableNames {
+					if !seen[t] {
+						seen[t] = true
+						tables = append(tables, t)
+					}
+				}
+				if worst == nil || r.Risk > worst.Risk ||
+					r.Risk == worst.Risk && r.QueryType.IsWrite() && !worst.QueryType.IsWrite() {
+					worst = r
+				}
+			}
+		}
 	}
 
-	qtype := detectQueryType(sql)
-	tables := extractTables(sql, qtype)
-	hasWhere := reWhere.MatchString(sql)
+	if worst == nil {
+		return &Classification{Risk: RiskLow, QueryType: QueryOther, SQL: sql, IsAIAgent: isAIAgent}
+	}
+	worst.SQL = sql
+	worst.TableNames = tables
+	return worst
+}
 
+func classifyStatement(stmt string, isAIAgent bool) *Classification {
+	qtype := detectQueryType(stmt)
+	hasWhere := reWhere.MatchString(blankParens(stmt))
 	result := &Classification{
-		SQL:        sql,
 		QueryType:  qtype,
-		TableNames: tables,
+		TableNames: extractTables(stmt, qtype),
 		HasWhere:   hasWhere,
 		IsAIAgent:  isAIAgent,
 	}
-
-	result.Risk, result.Reason = assessRisk(sql, qtype, hasWhere, isAIAgent)
+	result.Risk, result.Reason = assessRisk(stmt, qtype, hasWhere, isAIAgent)
 	return result
 }
 

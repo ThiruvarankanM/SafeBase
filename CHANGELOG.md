@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 — 2026-12-12
+
+### Fixed
+- Releases now include the `safebase` CLI binary, so `install.sh` works again.
+
 ## 0.2.1 — 2026-12-11
 
 ### Fixed

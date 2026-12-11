@@ -230,7 +230,16 @@ func (s *Server) toolQuery(ctx context.Context, id interface{}, args map[string]
 		return
 	}
 
-	s.sendToolResult(id, fmt.Sprintf("Query approved by SafeBase. Safe to execute:\n%s", sql), false)
+	if s.cfg.Database.User == "" {
+		s.sendToolResult(id, fmt.Sprintf("Query approved by SafeBase, but no database is set in safebase.yml so it was not run:\n%s", sql), false)
+		return
+	}
+	out, err := execute(approvalCtx, s.cfg.Database, database, sql)
+	if err != nil {
+		s.sendToolResult(id, fmt.Sprintf("Query approved but failed: %s", err), true)
+		return
+	}
+	s.sendToolResult(id, out, false)
 }
 
 func (s *Server) toolClassify(id interface{}, args map[string]interface{}) {

@@ -117,8 +117,8 @@ func TestMySQLProxyEndToEnd(t *testing.T) {
 	if err := db.QueryRow("SELECT name FROM sb_it WHERE id = 99").Scan(&name); err != sql.ErrNoRows {
 		t.Fatalf("empty result: %v", err)
 	}
-	if _, err := db.Exec("UPDATE sb_it SET name = ? WHERE id = ?", "b", 2); err != nil {
-		t.Fatalf("prepared update: %v", err)
+	if _, err := db.Exec("INSERT INTO sb_it VALUES (?, ?)", 4, "d"); err != nil {
+		t.Fatalf("prepared insert: %v", err)
 	}
 
 	for _, q := range []string{"DELETE FROM sb_it", "-- tidy\nDROP TABLE sb_it"} {
@@ -129,14 +129,14 @@ func TestMySQLProxyEndToEnd(t *testing.T) {
 	}
 
 	var n int
-	if err := db.QueryRow("SELECT count(*) FROM sb_it").Scan(&n); err != nil || n != 3 {
+	if err := db.QueryRow("SELECT count(*) FROM sb_it").Scan(&n); err != nil || n != 4 {
 		t.Fatalf("connection unusable after block or rows lost: n=%d err=%v", n, err)
 	}
 
 	if _, err := exec.LookPath("mysql"); err == nil {
 		out, err := exec.Command("mysql", "-h", "127.0.0.1", "-P", strconv.Itoa(h.cfg.Proxy.MySQLPort),
 			"-u", "sb", "-psb-pass", root.DBName, "-N", "-e", "SELECT count(*) FROM sb_it").CombinedOutput()
-		if err != nil || !strings.Contains(string(out), "3") {
+		if err != nil || !strings.Contains(string(out), "4") {
 			t.Fatalf("mysql CLI through proxy: %v\n%s", err, out)
 		}
 	}

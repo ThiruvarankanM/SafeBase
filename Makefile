@@ -2,12 +2,14 @@
 
 BINARY_PROXY  = bin/safebase-proxy
 BINARY_MCP    = bin/safebase-mcp
+BINARY_CLI    = bin/safebase
 CONFIG        = safebase.yml
 
 build:
 	@mkdir -p bin
 	go build -ldflags="-s -w" -o $(BINARY_PROXY) ./cmd/proxy
 	go build -ldflags="-s -w" -o $(BINARY_MCP)   ./cmd/mcp
+	go build -ldflags="-s -w" -o $(BINARY_CLI)   ./cmd/safebase
 
 run-proxy: build
 	$(BINARY_PROXY) --config $(CONFIG)

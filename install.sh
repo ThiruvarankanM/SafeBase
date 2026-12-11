@@ -42,16 +42,19 @@ BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
 
 curl -fsSL "${BASE_URL}/safebase-proxy-${SUFFIX}" -o /tmp/safebase-proxy
 curl -fsSL "${BASE_URL}/safebase-mcp-${SUFFIX}"   -o /tmp/safebase-mcp
+curl -fsSL "${BASE_URL}/safebase-${SUFFIX}"       -o /tmp/safebase
 
-chmod +x /tmp/safebase-proxy /tmp/safebase-mcp
+chmod +x /tmp/safebase-proxy /tmp/safebase-mcp /tmp/safebase
 
 # ── Install ──────────────────────────────────────────────────────
 if [ -w "$INSTALL_DIR" ]; then
   mv /tmp/safebase-proxy "${INSTALL_DIR}/safebase-proxy"
   mv /tmp/safebase-mcp   "${INSTALL_DIR}/safebase-mcp"
+  mv /tmp/safebase       "${INSTALL_DIR}/safebase"
 else
   sudo mv /tmp/safebase-proxy "${INSTALL_DIR}/safebase-proxy"
   sudo mv /tmp/safebase-mcp   "${INSTALL_DIR}/safebase-mcp"
+  sudo mv /tmp/safebase       "${INSTALL_DIR}/safebase"
 fi
 
 # ── Download default config if not present ───────────────────────
@@ -64,6 +67,7 @@ fi
 echo ""
 echo "SafeBase ${VERSION} installed."
 echo ""
+echo "  safebase check \"DELETE FROM users\"     # rate a query"
 echo "  safebase-proxy --config safebase.yml   # start the proxy"
 echo "  safebase-mcp   --config safebase.yml   # start the MCP server"
 echo ""

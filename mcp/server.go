@@ -182,10 +182,11 @@ func (s *Server) handleToolCall(ctx context.Context, req *Request) {
 		s.toolQuery(ctx, req.ID, params.Arguments)
 	case "safebase_pending":
 		s.toolPending(ctx, req.ID)
-	case "safebase_approve":
-		s.toolApprove(ctx, req.ID, params.Arguments)
 	case "safebase_cancel":
 		s.toolCancel(ctx, req.ID, params.Arguments)
+	case "safebase_approve":
+		// The agent being guarded must never approve its own queries
+		s.sendToolError(req.ID, "approvals are made by a human in the SafeBase dashboard or Slack, not by the AI agent")
 	case "safebase_classify":
 		s.toolClassify(req.ID, params.Arguments)
 	default:
@@ -271,19 +272,6 @@ func (s *Server) toolPending(ctx context.Context, id interface{}) {
 	s.sendToolResult(id, sb.String(), false)
 }
 
-func (s *Server) toolApprove(ctx context.Context, id interface{}, args map[string]interface{}) {
-	requestID, _ := args["request_id"].(string)
-	if requestID == "" {
-		s.sendToolError(id, "request_id is required")
-		return
-	}
-	if err := s.queue.Approve(ctx, requestID, "mcp-dba"); err != nil {
-		s.sendToolError(id, fmt.Sprintf("approve failed: %s", err.Error()))
-		return
-	}
-	s.sendToolResult(id, fmt.Sprintf("Request %s approved.", requestID), false)
-}
-
 func (s *Server) toolCancel(ctx context.Context, id interface{}, args map[string]interface{}) {
 	requestID, _ := args["request_id"].(string)
 	if requestID == "" {
@@ -328,17 +316,6 @@ func (s *Server) toolList() []Tool {
 			InputSchema: map[string]interface{}{
 				"type":       "object",
 				"properties": map[string]interface{}{},
-			},
-		},
-		{
-			Name:        "safebase_approve",
-			Description: "Approve a pending query (DBA only).",
-			InputSchema: map[string]interface{}{
-				"type": "object",
-				"properties": map[string]interface{}{
-					"request_id": map[string]interface{}{"type": "string", "description": "The approval request ID"},
-				},
-				"required": []string{"request_id"},
 			},
 		},
 		{

@@ -167,3 +167,51 @@ func blankParens(s string) string {
 	}
 	return string(b)
 }
+
+// Statements splits a script on semicolons that are not inside comments or strings.
+func Statements(sql string) []string {
+	var out []string
+	start := 0
+	add := func(end int) {
+		if s := strings.TrimSpace(sql[start:end]); s != "" && strings.TrimSpace(stripSQL(s, false)) != "" {
+			out = append(out, s)
+		}
+		start = end + 1
+	}
+	for i := 0; i < len(sql); {
+		switch {
+		case strings.HasPrefix(sql[i:], "--"):
+			end := strings.IndexByte(sql[i:], '\n')
+			if end < 0 {
+				i = len(sql)
+			} else {
+				i += end
+			}
+		case strings.HasPrefix(sql[i:], "/*"):
+			i = skipBlockComment(sql, i)
+		case sql[i] == '\'':
+			i = skipQuoted(sql, i, false)
+		case sql[i] == '$' && (i == 0 || !isIdentChar(sql[i-1])):
+			tag := reDollarTag.FindString(sql[i:])
+			if tag == "" {
+				i++
+				continue
+			}
+			end := strings.Index(sql[i+len(tag):], tag)
+			if end < 0 {
+				i = len(sql)
+			} else {
+				i += len(tag) + end + len(tag)
+			}
+		case sql[i] == ';':
+			add(i)
+			i++
+		default:
+			i++
+		}
+	}
+	if start < len(sql) {
+		add(len(sql))
+	}
+	return out
+}

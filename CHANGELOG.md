@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-12
+
+### Added
+- GitHub Action: `uses: ThiruvarankanM/SafeBase@v0` fails a PR when a migration has CRITICAL SQL.
+- `safebase check` accepts `.sql` files and rates each statement on its own.
+
+### Fixed
+- `safebase version` shows the real version when installed with `go install`.
+
 ## 0.2.2 — 2026-12-12
 
 ### Fixed

@@ -1,0 +1,15 @@
+name: Feature request
+description: A database, driver, alert channel or rule SafeBase should support
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What you're protecting
+      description: Your database, how apps or AI agents connect, and what went wrong or almost did.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What would help
+    validations:
+      required: true

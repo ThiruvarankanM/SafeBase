@@ -1,0 +1,25 @@
+name: Bug report
+description: SafeBase crashed, hung, or let through (or blocked) the wrong query
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: The SQL or command and what SafeBase printed. Remove real data.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: safebase.yml
+      description: Remove passwords and webhook URLs.
+      render: yaml
+  - type: input
+    attributes:
+      label: Versions
+      description: SafeBase version, OS, database and driver (e.g. Postgres 16 + pgx, MySQL 8 + JDBC)

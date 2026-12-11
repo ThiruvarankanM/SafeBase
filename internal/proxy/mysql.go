@@ -219,10 +219,10 @@ func (s *mysqlSession) check(sql string) string {
 		Database:   s.database,
 	})
 	if err != nil {
-		return err.Error()
+		return "SafeBase: " + err.Error()
 	}
 	if decision == DecisionBlock {
-		return "query blocked by SafeBase"
+		return "SafeBase: query blocked"
 	}
 	return ""
 }

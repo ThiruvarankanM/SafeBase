@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.png" alt="SafeBase logo" width="120">
+
 # SafeBase
 
 **Catch dangerous SQL before it reaches your database.**

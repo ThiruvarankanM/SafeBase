@@ -114,12 +114,24 @@ func (s *mysqlSession) handshake() (string, error) {
 		return "", err
 	}
 
-	resp, err := s.relay(s.cr, s.sw)
+	resp, err := readMySQLPacket(s.cr)
 	if err != nil {
 		return "", err
 	}
-	if len(resp.body) >= 4 && binary.LittleEndian.Uint32(resp.body)&capSSL != 0 {
+	if len(resp.body) < 32 {
+		return "", errMySQLProtocol
+	}
+	caps := binary.LittleEndian.Uint32(resp.body)
+	if caps&capSSL != 0 {
 		return "", errors.New("client asked for TLS, which SafeBase does not offer")
+	}
+	// Some clients keep flags the greeting hid, so clear them here too.
+	binary.LittleEndian.PutUint32(resp.body, caps&^(capCompress|capDeprecateEOF|capQueryAttributes))
+	if err := writeMySQLPacket(s.sw, resp.seq, resp.body); err != nil {
+		return "", err
+	}
+	if err := s.sw.Flush(); err != nil {
+		return "", err
 	}
 	return parseMySQLUsername(resp.body), s.authExchange()
 }

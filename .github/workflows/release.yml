@@ -127,20 +127,22 @@ jobs:
 
             ### Install
 
-            **Docker (recommended):**
+            **One-line install** (CLI, proxy and MCP server):
             ```bash
-            docker pull ghcr.io/thiruvarankanm/safebase:${{ github.ref_name }}
+            curl -fsSL https://raw.githubusercontent.com/ThiruvarankanM/SafeBase/main/install.sh | sh
             ```
 
-            **Binary:**
-            Download the binary for your platform below, make it executable, and run it.
-
+            **Try it:**
             ```bash
-            # macOS (Apple Silicon)
-            curl -L https://github.com/ThiruvarankanM/SafeBase/releases/download/${{ github.ref_name }}/safebase-proxy-macos-arm64 -o safebase-proxy
-            chmod +x safebase-proxy
-            ./safebase-proxy --config safebase.yml
+            safebase check "DELETE FROM users -- WHERE id = 7"
             ```
+
+            **Docker:**
+            ```bash
+            docker pull ghcr.io/thiruvarankanm/safebase:latest
+            ```
+
+            **GitHub Action:** `uses: ThiruvarankanM/SafeBase@v0` (see the README).
 
             ### Quick start
             ```bash

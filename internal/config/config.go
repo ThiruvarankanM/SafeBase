@@ -8,18 +8,18 @@ import (
 )
 
 type Config struct {
-	Proxy         ProxyConfig                    `yaml:"proxy"`
-	Database      DatabaseConfig                 `yaml:"database"`
-	Risk          RiskConfig                     `yaml:"risk"`
-	Approval      ApprovalConfig                 `yaml:"approval"`
-	Environment   string                         `yaml:"environment"`
-	Environments  map[string]EnvironmentConfig   `yaml:"environments"`
-	AIAgents      AIAgentConfig                  `yaml:"ai_agents"`
-	Notifications NotificationConfig             `yaml:"notifications"`
-	Audit         AuditConfig                    `yaml:"audit"`
-	Shadow        ShadowConfig                   `yaml:"shadow"`
-	Recovery      RecoveryConfig                 `yaml:"recovery"`
-	Auth          AuthConfig                     `yaml:"auth"`
+	Proxy         ProxyConfig                  `yaml:"proxy"`
+	Database      DatabaseConfig               `yaml:"database"`
+	Risk          RiskConfig                   `yaml:"risk"`
+	Approval      ApprovalConfig               `yaml:"approval"`
+	Environment   string                       `yaml:"environment"`
+	Environments  map[string]EnvironmentConfig `yaml:"environments"`
+	AIAgents      AIAgentConfig                `yaml:"ai_agents"`
+	Notifications NotificationConfig           `yaml:"notifications"`
+	Audit         AuditConfig                  `yaml:"audit"`
+	Shadow        ShadowConfig                 `yaml:"shadow"`
+	Recovery      RecoveryConfig               `yaml:"recovery"`
+	Auth          AuthConfig                   `yaml:"auth"`
 }
 
 type ProxyConfig struct {
@@ -97,8 +97,8 @@ type RecoveryConfig struct {
 }
 
 type AuthConfig struct {
-	JWTSecret         string `yaml:"jwt_secret"`
-	TokenExpiryHours  int    `yaml:"token_expiry_hours"`
+	JWTSecret        string `yaml:"jwt_secret"`
+	TokenExpiryHours int    `yaml:"token_expiry_hours"`
 }
 
 func Load(path string) (*Config, error) {

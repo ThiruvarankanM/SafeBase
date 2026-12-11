@@ -24,7 +24,7 @@ func (r RiskLevel) String() string {
 type QueryType int
 
 const (
-	QuerySelect   QueryType = iota
+	QuerySelect QueryType = iota
 	QueryInsert
 	QueryUpdate
 	QueryDelete
@@ -85,12 +85,12 @@ func (q QueryType) IsWrite() bool {
 }
 
 type Classification struct {
-	Risk        RiskLevel
-	QueryType   QueryType
-	SQL         string
-	TableNames  []string
-	HasWhere    bool
+	Risk          RiskLevel
+	QueryType     QueryType
+	SQL           string
+	TableNames    []string
+	HasWhere      bool
 	EstimatedRows int64
-	Reason      string
-	IsAIAgent   bool
+	Reason        string
+	IsAIAgent     bool
 }

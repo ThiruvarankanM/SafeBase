@@ -32,11 +32,11 @@ type slackPayload struct {
 }
 
 type slackAttachment struct {
-	Color   string       `json:"color"`
-	Fields  []slackField `json:"fields"`
+	Color   string        `json:"color"`
+	Fields  []slackField  `json:"fields"`
 	Actions []slackAction `json:"actions,omitempty"`
-	Footer  string       `json:"footer"`
-	Ts      int64        `json:"ts"`
+	Footer  string        `json:"footer"`
+	Ts      int64         `json:"ts"`
 }
 
 type slackField struct {

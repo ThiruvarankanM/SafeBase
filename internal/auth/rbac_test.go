@@ -6,11 +6,11 @@ import (
 
 func TestRolePermissions(t *testing.T) {
 	tests := []struct {
-		role             Role
-		canApprove       bool
-		canWrite         bool
-		canRead          bool
-		canViewAudit     bool
+		role              Role
+		canApprove        bool
+		canWrite          bool
+		canRead           bool
+		canViewAudit      bool
 		canRunDestructive bool
 	}{
 		{RoleDBA, true, true, true, true, true},

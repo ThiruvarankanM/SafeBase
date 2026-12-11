@@ -27,10 +27,10 @@ type Server struct {
 
 func NewServer(cfg *config.Config, handler *Handler, log *zap.Logger) *Server {
 	return &Server{
-		cfg:    cfg,
+		cfg:     cfg,
 		handler: handler,
-		log:    log,
-		stopCh: make(chan struct{}),
+		log:     log,
+		stopCh:  make(chan struct{}),
 	}
 }
 

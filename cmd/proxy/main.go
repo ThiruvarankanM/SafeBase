@@ -10,13 +10,13 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/redis/go-redis/v9"
 	"github.com/ThiruvarankanM/SafeBase/internal/approval"
 	"github.com/ThiruvarankanM/SafeBase/internal/audit"
 	"github.com/ThiruvarankanM/SafeBase/internal/config"
 	"github.com/ThiruvarankanM/SafeBase/internal/metrics"
 	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 	"github.com/ThiruvarankanM/SafeBase/internal/proxy"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {

@@ -11,17 +11,17 @@ import (
 type Role string
 
 const (
-	RoleDBA      Role = "dba"       // Full access, approve anything
+	RoleDBA       Role = "dba"       // Full access, approve anything
 	RoleDeveloper Role = "developer" // Read + low-risk writes
-	RoleAIAgent  Role = "ai_agent"  // Read-only by default
-	RoleAuditor  Role = "auditor"   // Read-only audit logs
+	RoleAIAgent   Role = "ai_agent"  // Read-only by default
+	RoleAuditor   Role = "auditor"   // Read-only audit logs
 )
 
 var roleHierarchy = map[Role]int{
-	RoleDBA:      4,
+	RoleDBA:       4,
 	RoleDeveloper: 3,
-	RoleAIAgent:  2,
-	RoleAuditor:  1,
+	RoleAIAgent:   2,
+	RoleAuditor:   1,
 }
 
 type User struct {

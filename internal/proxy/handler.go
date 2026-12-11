@@ -18,7 +18,7 @@ import (
 type Decision int
 
 const (
-	DecisionAllow  Decision = iota
+	DecisionAllow Decision = iota
 	DecisionBlock
 	DecisionPending // waiting for approval
 )
@@ -66,7 +66,7 @@ func NewHandler(
 		log.Info("shadow execution enabled")
 	}
 	return &Handler{
-		shadow: shadowExec,
+		shadow:     shadowExec,
 		cfg:        cfg,
 		classifier: classifier,
 		queue:      queue,

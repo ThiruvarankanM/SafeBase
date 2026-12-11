@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
-	"github.com/ThiruvarankanM/SafeBase/internal/parser"
 )
 
 type Status string
@@ -21,24 +21,24 @@ const (
 )
 
 type Request struct {
-	ID          string                 `json:"id"`
-	CreatedAt   time.Time              `json:"created_at"`
-	ExpiresAt   time.Time              `json:"expires_at"`
-	Status      Status                 `json:"status"`
-	SQL         string                 `json:"sql"`
-	Risk        string                 `json:"risk"`
-	QueryType   string                 `json:"query_type"`
-	Tables      []string               `json:"tables"`
-	Reason      string                 `json:"reason"`
-	UserID      string                 `json:"user_id"`
-	Username    string                 `json:"username"`
-	Role        string                 `json:"role"`
-	ClientAddr  string                 `json:"client_addr"`
-	Database    string                 `json:"database"`
-	Environment string                 `json:"environment"`
-	IsAIAgent   bool                   `json:"is_ai_agent"`
-	ApprovedBy  string                 `json:"approved_by,omitempty"`
-	ApprovedAt  *time.Time             `json:"approved_at,omitempty"`
+	ID          string     `json:"id"`
+	CreatedAt   time.Time  `json:"created_at"`
+	ExpiresAt   time.Time  `json:"expires_at"`
+	Status      Status     `json:"status"`
+	SQL         string     `json:"sql"`
+	Risk        string     `json:"risk"`
+	QueryType   string     `json:"query_type"`
+	Tables      []string   `json:"tables"`
+	Reason      string     `json:"reason"`
+	UserID      string     `json:"user_id"`
+	Username    string     `json:"username"`
+	Role        string     `json:"role"`
+	ClientAddr  string     `json:"client_addr"`
+	Database    string     `json:"database"`
+	Environment string     `json:"environment"`
+	IsAIAgent   bool       `json:"is_ai_agent"`
+	ApprovedBy  string     `json:"approved_by,omitempty"`
+	ApprovedAt  *time.Time `json:"approved_at,omitempty"`
 }
 
 const (

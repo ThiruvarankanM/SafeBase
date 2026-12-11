@@ -47,11 +47,11 @@ func (c *Classifier) Classify(sql string, isAIAgent bool) *Classification {
 	hasWhere := reWhere.MatchString(sql)
 
 	result := &Classification{
-		SQL:       sql,
-		QueryType: qtype,
+		SQL:        sql,
+		QueryType:  qtype,
 		TableNames: tables,
-		HasWhere:  hasWhere,
-		IsAIAgent: isAIAgent,
+		HasWhere:   hasWhere,
+		IsAIAgent:  isAIAgent,
 	}
 
 	result.Risk, result.Reason = assessRisk(sql, qtype, hasWhere, isAIAgent)

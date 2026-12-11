@@ -433,4 +433,3 @@ func sendPGError(conn net.Conn, code, message string) {
 	body = append(body, 0, 0)
 	writePGMessage(conn, 'E', body)
 }
-

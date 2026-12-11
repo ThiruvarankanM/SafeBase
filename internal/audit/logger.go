@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/ThiruvarankanM/SafeBase/internal/parser"
+	"github.com/google/uuid"
 )
 
 type Action string
@@ -25,23 +25,23 @@ const (
 )
 
 type Entry struct {
-	ID          string             `json:"id"`
-	Timestamp   time.Time          `json:"timestamp"`
-	Action      Action             `json:"action"`
-	UserID      string             `json:"user_id,omitempty"`
-	Username    string             `json:"username,omitempty"`
-	Role        string             `json:"role,omitempty"`
-	ClientAddr  string             `json:"client_addr,omitempty"`
-	Database    string             `json:"database,omitempty"`
-	Environment string             `json:"environment"`
-	SQL         string             `json:"sql,omitempty"`
-	Risk        string             `json:"risk,omitempty"`
-	QueryType   string             `json:"query_type,omitempty"`
-	Tables      []string           `json:"tables,omitempty"`
-	Reason      string             `json:"reason,omitempty"`
-	IsAIAgent   bool               `json:"is_ai_agent"`
-	ApprovedBy  string             `json:"approved_by,omitempty"`
-	DurationMs  int64              `json:"duration_ms,omitempty"`
+	ID          string    `json:"id"`
+	Timestamp   time.Time `json:"timestamp"`
+	Action      Action    `json:"action"`
+	UserID      string    `json:"user_id,omitempty"`
+	Username    string    `json:"username,omitempty"`
+	Role        string    `json:"role,omitempty"`
+	ClientAddr  string    `json:"client_addr,omitempty"`
+	Database    string    `json:"database,omitempty"`
+	Environment string    `json:"environment"`
+	SQL         string    `json:"sql,omitempty"`
+	Risk        string    `json:"risk,omitempty"`
+	QueryType   string    `json:"query_type,omitempty"`
+	Tables      []string  `json:"tables,omitempty"`
+	Reason      string    `json:"reason,omitempty"`
+	IsAIAgent   bool      `json:"is_ai_agent"`
+	ApprovedBy  string    `json:"approved_by,omitempty"`
+	DurationMs  int64     `json:"duration_ms,omitempty"`
 }
 
 type Logger struct {

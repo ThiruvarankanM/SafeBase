@@ -9,24 +9,24 @@ import (
 )
 
 type Counters struct {
-	QueriesTotal    atomic.Int64
-	QueriesAllowed  atomic.Int64
-	QueriesBlocked  atomic.Int64
-	QueriesPending  atomic.Int64
-	QueriesApproved atomic.Int64
-	QueriesCanceled atomic.Int64
-	QueriesTimeout  atomic.Int64
+	QueriesTotal     atomic.Int64
+	QueriesAllowed   atomic.Int64
+	QueriesBlocked   atomic.Int64
+	QueriesPending   atomic.Int64
+	QueriesApproved  atomic.Int64
+	QueriesCanceled  atomic.Int64
+	QueriesTimeout   atomic.Int64
 	ConnectionsTotal atomic.Int64
 }
 
 var Global = &Counters{}
 
-func (c *Counters) IncAllowed()   { c.QueriesTotal.Add(1); c.QueriesAllowed.Add(1) }
-func (c *Counters) IncBlocked()   { c.QueriesTotal.Add(1); c.QueriesBlocked.Add(1) }
-func (c *Counters) IncPending()   { c.QueriesPending.Add(1) }
-func (c *Counters) IncApproved()  { c.QueriesApproved.Add(1); c.QueriesPending.Add(-1) }
-func (c *Counters) IncCanceled()  { c.QueriesCanceled.Add(1); c.QueriesPending.Add(-1) }
-func (c *Counters) IncTimeout()   { c.QueriesTimeout.Add(1); c.QueriesPending.Add(-1) }
+func (c *Counters) IncAllowed()    { c.QueriesTotal.Add(1); c.QueriesAllowed.Add(1) }
+func (c *Counters) IncBlocked()    { c.QueriesTotal.Add(1); c.QueriesBlocked.Add(1) }
+func (c *Counters) IncPending()    { c.QueriesPending.Add(1) }
+func (c *Counters) IncApproved()   { c.QueriesApproved.Add(1); c.QueriesPending.Add(-1) }
+func (c *Counters) IncCanceled()   { c.QueriesCanceled.Add(1); c.QueriesPending.Add(-1) }
+func (c *Counters) IncTimeout()    { c.QueriesTimeout.Add(1); c.QueriesPending.Add(-1) }
 func (c *Counters) IncConnection() { c.ConnectionsTotal.Add(1) }
 
 func (c *Counters) ServeHTTP(w http.ResponseWriter, r *http.Request) {
